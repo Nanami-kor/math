@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.17;
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+contract AddressBook is Ownable {
+    struct Contact {
+        uint256 id;
+        string firstName;
+        string lastName;
+        uint256[] phoneNumbers;
+    }
+
+    // Mapping from contact ID to Contact
+    mapping(uint256 => Contact) private contacts;
+    
+    // Array to track all contact IDs for getAllContacts
+    uint256[] private contactIds;
+    
+    // Mapping to track if a contact exists (for deletion check)
+    mapping(uint256 => bool) private contactExists;
+
+    error ContactNotFound(uint256 id);
+
+    constructor(address initialOwner) Ownable(initialOwner) {}
+
+    /**
+     * @dev Add a new contact. Only the owner can call this function.
+     * @param _id The unique identifier for the contact
+     * @param _firstName First name of the contact
+     * @param _lastName Last name of the contact
+     * @param _phoneNumbers Array of phone numbers for the contact
+     */
+    function addContact(
+        uint256 _id,
+        string memory _firstName,
+        string memory _lastName,
+        uint256[] memory _phoneNumbers
+    ) external onlyOwner {
+        // Create a new Contact struct
+        Contact memory newContact = Contact({
+            id: _id,
+            firstName: _firstName,
+            lastName: _lastName,
+            phoneNumbers: _phoneNumbers
+        });
+        
+        // Store the contact
+        contacts[_id] = newContact;
+        
+        // Track the contact ID if it's new
+        if (!contactExists[_id]) {
+            contactIds.push(_id);
+            contactExists[_id] = true;
+        }
+    }
+
+    /**
+     * @dev Delete a contact by ID. Only the owner can call this function.
+     * @param _id The ID of the contact to delete
+     */
+    function deleteContact(uint256 _id) external onlyOwner {
+        if (!contactExists[_id]) {
+            revert ContactNotFound(_id);
+        }
+        
+        // Remove from mapping
+        delete contacts[_id];
+        contactExists[_id] = false;
+        
+        // Remove from contactIds array
+        // Find and remove the ID from the array
+        for (uint256 i = 0; i < contactIds.length; i++) {
+            if (contactIds[i] == _id) {
+                // Move the last element to the current position
+                contactIds[i] = contactIds[contactIds.length - 1];
+                contactIds.pop();
+                break;
+            }
+        }
+    }
+
+    /**
+     * @dev Get a contact by ID. Reverts if contact not found.
+     * @param _id The ID of the contact to retrieve
+     * @return The Contact struct
+     */
+    function getContact(uint256 _id) external view returns (Contact memory) {
+        if (!contactExists[_id]) {
+            revert ContactNotFound(_id);
+        }
+        return contacts[_id];
+    }
+
+    /**
+     * @dev Get all contacts that currently exist (non-deleted).
+     * @return An array of all Contact structs
+     */
+    function getAllContacts() external view returns (Contact[] memory) {
+        Contact[] memory allContacts = new Contact[](contactIds.length);
+        
+        for (uint256 i = 0; i < contactIds.length; i++) {
+            allContacts[i] = contacts[contactIds[i]];
+        }
+        
+        return allContacts;
+    }
+}
+
